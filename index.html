@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>비밀의 연금술 상점 - 몰 농도 마스터</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap');
+        
+        body { 
+            font-family: 'Gowun Batang', serif; 
+            background: #0f0a15; 
+            color: #e0d4c3; 
+            margin: 0; padding: 0; 
+            display: flex; flex-direction: column; 
+            height: 100vh; overflow: hidden; 
+        }
+        
+        h1, h2, h3 { color: #f1c40f; margin: 5px 0; text-align: center; text-shadow: 2px 2px 5px rgba(0,0,0,1); }
+        
+        /* ========================================
+           화면 상단: 손님 대기열 및 상점 배경 
+           ======================================== */
+        #shop-top { 
+            flex: 0 0 45%; /* 말풍선이 안 가려지게 상단 공간 조금 확보 */
+            box-sizing: border-box;
+            background: 
+                radial-gradient(circle at 50% 30%, rgba(50, 30, 60, 0.4) 0%, rgba(10, 5, 15, 0.9) 100%),
+                linear-gradient(45deg, #1c1a22 25%, transparent 25%, transparent 75%, #1c1a22 75%, #1c1a22),
+                linear-gradient(45deg, #1c1a22 25%, transparent 25%, transparent 75%, #1c1a22 75%, #1c1a22);
+            background-color: #27242e;
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+            background-position: 0 0, 0 0, 20px 20px;
+            border-bottom: 15px solid #3e2723;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.9), inset 0 -10px 20px rgba(0,0,0,0.5);
+            position: relative; 
+            display: flex; 
+            z-index: 10; 
+        }
+
+        .awning {
+            position: absolute; top: 0; left: 0; width: 100%; height: 35px;
+            background: repeating-linear-gradient(90deg, #2c1338, #2c1338 60px, #4a154b 60px, #4a154b 120px);
+            z-index: 100;
+            border-bottom: 5px solid #d4af37;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.8);
+            border-radius: 0 0 10px 10px;
+        }
+
+        /* 하트(목숨) UI */
+        #lives-container {
+            position: absolute; top: 50px; right: 25px; 
+            font-size: 2.2em; z-index: 200; 
+            display: flex; gap: 8px;
+            filter: drop-shadow(0 2px 5px rgba(0,0,0,0.8));
+        }
+        .heart { transition: all 0.3s; }
+
+        #queue-container { 
+            display: flex; gap: 60px; height: 100%; align-items: flex-end; 
+            padding-left: 60px; padding-bottom: 15px; 
+            width: 100%;
+        }
+        
+        .customer { 
+            position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; 
+            transition: 0.5s; opacity: 0; animation: slideInCustomer 0.5s forwards; 
+        }
+        .customer.active { 
+            transform: scale(1.15); margin-right: 40px; z-index: 50; 
+            filter: drop-shadow(0 0 25px rgba(255, 215, 0, 0.2)); 
+        }
+        
+        /* 캐릭터 크기 약 1.4배로 적당히 조절 */
+        .character-body { 
+            width: 110px; height: 140px; border-radius: 50px 50px 15px 15px; 
+            background-image: linear-gradient(to bottom, #444, #111); 
+            position: relative; display: flex; flex-direction: column; align-items: center; 
+            border: 3px solid #000; box-shadow: inset 0 0 15px rgba(0,0,0,0.8), 8px 8px 20px rgba(0,0,0,0.7); 
+        }
+        .avatar-head { 
+            width: 120px; height: 120px; background-color: #e6d7c3; border-radius: 50%; 
+            border: 5px solid #d4af37; margin-top: -45px; overflow: hidden; 
+            box-shadow: 0 8px 15px rgba(0,0,0,0.7); background-image: radial-gradient(#fff, #e6d7c3);
+        }
+        .avatar-head img { width: 100%; height: 100%; object-fit: cover; }
+        .race-tag { 
+            font-size: 0.9em; padding: 5px 15px; border-radius: 15px; position: absolute; 
+            bottom: -18px; font-weight: bold; border: 2px solid #d4af37; color: white; 
+            letter-spacing: 1px; box-shadow: 0 6px 10px rgba(0,0,0,0.8); 
+        }
+
+        /* 주문 말풍선 알맞은 크기로 조절 (천장에 안 닿게) */
+        .speech-bubble {
+            position: absolute; bottom: 170px; left: 50%; transform: translateX(-50%);
+            background: #fdf5e6; color: #3e2723; padding: 15px 20px; border-radius: 15px; 
+            font-size: 1.1em; font-weight: bold; width: 300px; text-align: center; 
+            box-shadow: 8px 8px 25px rgba(0,0,0,0.7), inset 0 0 15px rgba(139, 69, 19, 0.2); 
+            border: 4px solid #8b5a2b;
+            display: none; opacity: 0; z-index: 1000;
+        }
+        .speech-bubble::after { 
+            content: ''; position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); 
+            border-width: 20px 20px 0; border-style: solid; border-color: #8b5a2b transparent transparent transparent; 
+        }
+        .speech-bubble::before { 
+            content: ''; position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%); 
+            border-width: 15px 15px 0; border-style: solid; border-color: #fdf5e6 transparent transparent transparent; z-index: 1;
+        }
+        .customer.active .speech-bubble { display: block; opacity: 1; animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        @keyframes slideInCustomer { from { transform: translateX(200px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes popIn { 0% { transform: translateX(-50%) scale(0.3) translateY(20px); opacity: 0; } 80% { transform: translateX(-50%) scale(1.05) translateY(-5px); opacity: 1; } 100% { transform: translateX(-50%) scale(1) translateY(0); opacity: 1; } }
+        @keyframes fadeOutCustomer { to { opacity: 0; transform: translateY(-50px) scale(0.9); } }
+        @keyframes damageShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+
+        /* ========================================
+           화면 하단: 제조 영역 (패널 UI) 
+           ======================================== */
+        #shop-bottom { 
+            flex: 1; /* 남은 화면 전체를 차지하여 잘림 방지 */
+            padding: 15px 30px; display: flex; gap: 20px; justify-content: space-between; 
+            background: linear-gradient(to bottom, #110d14, #000000); position: relative; 
+            z-index: 1; box-sizing: border-box; overflow-y: auto; 
+        }
+        
+        .panel { 
+            background: #2a2025;
+            background-image: radial-gradient(circle at 10% 10%, rgba(255,255,255,0.03) 0%, transparent 100%);
+            border: 4px solid #4a3525; border-radius: 12px; padding: 10px 15px; 
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.9), 0 10px 20px rgba(0,0,0,0.8); 
+            display: flex; flex-direction: column; position: relative;
+        }
+        
+        /* 왼쪽: 마법서 */
+        #left-panel { width: 30%; }
+        .manual-box { 
+            background: #f4e8c1; padding: 15px; border-radius: 5px; font-size: 0.85em; 
+            line-height: 1.6; color: #2e1a10; margin-top: 10px; border: 2px solid #bda27e; 
+            box-shadow: inset 0 0 15px rgba(139, 69, 19, 0.4); 
+            flex: 1; min-height: 0; overflow-y: auto; 
+            background-image: repeating-linear-gradient(0deg, transparent, transparent 24px, rgba(139,69,19,0.1) 25px);
+        }
+        
+        .manual-box::-webkit-scrollbar { width: 8px; }
+        .manual-box::-webkit-scrollbar-track { background: #e0cca1; border-radius: 4px; }
+        .manual-box::-webkit-scrollbar-thumb { background: #8b5a2b; border-radius: 4px; }
+        
+        /* 중앙: 가마솥 */
+        #center-panel { width: 38%; align-items: center; justify-content: flex-start; background: #1a151b; border-color: #332630; }
+        .cauldron-wrapper { position: relative; width: 220px; height: 170px; margin: 10px 0; display: flex; justify-content: center; }
+        
+        .cauldron-pot { 
+            position: absolute; bottom: 0; width: 100%; height: 130px; 
+            background: radial-gradient(circle at 30% 30%, #4a4a4a, #1a1a1a 70%); 
+            border-radius: 15px 15px 120px 120px; border: 6px solid #000; border-top: 10px solid #222; 
+            box-shadow: inset -10px -10px 20px rgba(0,0,0,0.9), 0 20px 20px rgba(0,0,0,0.8); 
+            overflow: hidden; z-index: 2; 
+        }
+        .cauldron-liquid { 
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 0%; 
+            background: rgba(52, 152, 219, 0.85); transition: height 0.5s ease-out, background-color 1s; 
+            box-shadow: inset 0 10px 15px rgba(255,255,255,0.3); 
+        }
+        .cauldron-liquid::after { 
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 8px; 
+            background: rgba(255,255,255,0.5); filter: blur(3px); border-radius: 50%;
+        }
+
+        .liquid-stream { position: absolute; top: -100px; width: 18px; height: 120px; background: #3498db; border-radius: 10px; opacity: 0; z-index: 1; filter: drop-shadow(0 0 10px #3498db); }
+        .stream-anim { animation: pourLiquid 0.8s ease-in forwards; }
+        @keyframes pourLiquid { 0% { top: -150px; opacity: 0; height: 50px; } 20% { opacity: 1; height: 150px; } 80% { opacity: 1; height: 150px; top: 0px; } 100% { top: 90px; opacity: 0; height: 0px; } }
+        
+        .heat-glow { position: absolute; width: 180px; height: 60px; background: radial-gradient(ellipse, #ff4500 0%, #ff0000 50%, transparent 80%); bottom: -20px; left: 50%; transform: translateX(-50%); opacity: 0; transition: 0.3s; z-index: 1; filter: blur(15px); }
+
+        /* 세련된 가열 버튼 */
+        .btn-heat {
+            background: linear-gradient(45deg, #7a0000, #e74c3c, #7a0000);
+            background-size: 200% 200%;
+            border: 2px solid #ff7979;
+            color: #fff;
+            text-shadow: 0 0 8px rgba(0,0,0,1);
+            font-size: 1.15em;
+            padding: 10px;
+            border-radius: 25px 8px 25px 8px; 
+            box-shadow: 0 0 15px rgba(231, 76, 60, 0.5), inset 0 0 10px rgba(0,0,0,0.5);
+            transition: all 0.2s ease-in-out;
+            letter-spacing: 1px;
+            font-weight: bold;
+            font-family: 'Gowun Batang', serif;
+            width: 90%;
+            cursor: pointer;
+            margin-bottom: 5px;
+            animation: firePulse 2s infinite;
+        }
+        @keyframes firePulse {
+            0% { background-position: 0% 50%; box-shadow: 0 0 10px rgba(231, 76, 60, 0.4); }
+            50% { background-position: 100% 50%; box-shadow: 0 0 25px rgba(255, 100, 100, 0.8); border-color: #ffb3b3;}
+            100% { background-position: 0% 50%; box-shadow: 0 0 10px rgba(231, 76, 60, 0.4); }
+        }
+        .btn-heat:hover { transform: scale(1.04); }
+        .btn-heat:active { transform: scale(0.96); }
+
+        .status-grid { 
+            display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; 
+            background: rgba(0,0,0,0.7); padding: 12px; border-radius: 8px; border: 1px solid #4a3525; 
+            margin-top: 5px; font-size: 0.9em; color: #d4af37; box-shadow: inset 0 0 10px rgba(0,0,0,1);
+        }
+        
+        /* 오른쪽: 계량 도구 */
+        #right-panel { width: 28%; }
+        .equip-card { 
+            background: linear-gradient(145deg, #2b2b36, #1a1a24); border: 2px solid #444; 
+            border-radius: 8px; padding: 8px; margin-bottom: 6px; cursor: pointer; transition: 0.2s; 
+            display: flex; align-items: center; justify-content: space-between; box-shadow: 0 4px 8px rgba(0,0,0,0.6); 
+        }
+        .equip-card:hover { border-color: #d4af37; filter: brightness(1.2); }
+        .equip-card.selected { 
+            border-color: #2ecc71; background: linear-gradient(145deg, #1c3b2b, #12251a); 
+            box-shadow: 0 0 20px rgba(46, 204, 113, 0.3); transform: scale(1.02); 
+        }
+        .equip-icon { font-size: 1.8em; margin-right: 10px; filter: drop-shadow(2px 2px 4px rgba(0,0,0,1)); }
+        .equip-info { flex: 1; }
+        .equip-name { font-weight: bold; margin-bottom: 2px; font-size: 0.95em; color: #fff; text-shadow: 1px 1px 2px #000; }
+        .equip-stddev { font-size: 0.75em; color: #f1c40f; background: #000; padding: 2px 6px; border-radius: 12px; border: 1px solid #555; display: inline-block; }
+
+        .chart-btn {
+            background: #34495e; color: #fff; border: 1px solid #7f8c8d; border-radius: 4px; 
+            padding: 4px 6px; font-size: 0.75em; cursor: pointer; box-shadow: none; width: auto;
+            margin-left: 5px; font-family: 'Gowun Batang', serif;
+        }
+        .chart-btn:hover { background: #2c3e50; border-color: #f1c40f; }
+
+        .input-group { background: rgba(0,0,0,0.6); padding: 10px; border-radius: 8px; margin-top: 2px; border: 1px solid #4a3525; }
+        input[type="number"] { 
+            width: 100%; padding: 8px; font-size: 1.2em; font-family: 'Gowun Batang', serif; 
+            font-weight: bold; background: #0a0a0a; color: #f1c40f; border: 2px solid #6b4c3a; 
+            border-radius: 5px; box-sizing: border-box; margin-bottom: 8px; text-align: center; 
+            box-shadow: inset 0 0 10px rgba(0,0,0,1);
+        }
+        input[type="number"]:focus { outline: none; border-color: #d4af37; box-shadow: 0 0 15px rgba(212, 175, 55, 0.5), inset 0 0 10px rgba(0,0,0,1); }
+        
+        .pour-btn { 
+            font-family: 'Gowun Batang', serif; font-size: 1em; background: linear-gradient(to bottom, #722f37, #4a151b); 
+            color: #f4e8c1; border: 2px solid #2e1a10; padding: 10px; border-radius: 6px; cursor: pointer; 
+            font-weight: bold; transition: 0.2s; width: 100%; box-shadow: 0 5px 10px rgba(0,0,0,0.8); 
+            text-shadow: 1px 1px 2px rgba(0,0,0,1);
+        }
+        .pour-btn:hover { filter: brightness(1.3); }
+        .pour-btn:active { transform: translateY(3px); box-shadow: 0 2px 5px rgba(0,0,0,0.8); }
+        
+        .btn-flex { display: flex; gap: 8px; }
+        
+        .highlight { color: #f1c40f; font-weight: bold; }
+        .danger { color: #ff6b6b; font-weight: bold; }
+        .success { color: #4dff88; font-weight: bold; }
+        .chem-text { color: #d896ff; font-weight: bold; }
+
+        /* ========================================
+           모달 
+           ======================================== */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); z-index: 2000; align-items: center; justify-content: center;
+        }
+        .modal-content {
+            background: #2a2025; border: 4px solid #d4af37; border-radius: 12px; padding: 20px;
+            text-align: center; width: 450px; box-shadow: 0 0 30px rgba(212, 175, 55, 0.4);
+        }
+        canvas { background: #111; border-radius: 8px; border: 1px solid #555; margin-top: 10px; }
+        .close-btn { margin-top: 15px; background: #555; width: auto; padding: 8px 20px; border-color: #333; cursor: pointer; font-family: 'Gowun Batang', serif;}
+
+        .game-over-box {
+            background: #fdf5e6; padding: 40px; border-radius: 8px; text-align: center;
+            box-shadow: 5px 5px 25px rgba(0,0,0,0.9), inset 0 0 15px rgba(139, 69, 19, 0.3); 
+            border: 4px solid #8b5a2b; width: 400px;
+            background-image: repeating-linear-gradient(0deg, transparent, transparent 24px, rgba(139,69,19,0.1) 25px);
+        }
+        .game-over-box h1 { color: #8e0000; font-size: 2.5em; margin-bottom: 10px; text-shadow: none; border-bottom: 2px dashed #bda27e; padding-bottom: 10px;}
+        .game-over-box p { color: #3e2723; font-weight: bold; font-size: 1.1em; margin-bottom: 25px;}
+    </style>
+</head>
+<body>
+
+    <div class="awning"></div>
+
+    <div id="lives-container">
+        <span class="heart" id="heart-1">❤️</span>
+        <span class="heart" id="heart-2">❤️</span>
+        <span class="heart" id="heart-3">❤️</span>
+    </div>
+
+    <div id="shop-top">
+        <div id="queue-container"></div>
+    </div>
+
+    <div id="shop-bottom">
+        <div class="panel" id="left-panel">
+            <h2 style="text-shadow: 0 0 10px rgba(212,175,55,0.5);">📜 연금술 비전서</h2>
+            <div class="manual-box">
+                <h3 style="color: #b30000; border-bottom: 2px dashed #bda27e; padding-bottom: 3px; margin-top:0;">💔 영업 정지 (게임 오버)</h3>
+                <p>농도 오차 범위를 벗어나거나 <strong>찌꺼기가 15g 이상</strong> 발생하면 손님의 클레임으로 목숨(❤️)을 하나 잃게 된다네. <strong>하트 3개를 모두 상실하면 즉시 영업 정지(실패)</strong> 처리되니 주의하게!</p>
+
+                <h3 style="color: #4a154b; border-bottom: 2px dashed #bda27e; padding-bottom: 3px;">🧪 부피 계산의 편의성</h3>
+                <p>과학적 계산의 편의를 위해, 이 상점에선 <strong>'넣은 용매(물)의 부피 = 전체 수용액의 부피'</strong>로 취급한다네. 가루(용질)를 아무리 넣어도 전체 부피는 늘어나지 않으니 편하게 계산하게!</p>
+
+                <h3 style="color: #1a4f66; border-bottom: 2px dashed #bda27e; padding-bottom: 3px;">🎲 찌꺼기 발생 확률</h3>
+                <p>화학의 동적 평형 원리에 따라, 용매(물)가 부족해 <strong>포화도</strong>가 높거나 <strong>온도</strong>가 낮아질수록 가루 입자들끼리 충돌해 영구적인 찌꺼기(침전물)로 변할 확률이 치솟는다네. 가열을 멈추지 말게!</p>
+
+                <h3 style="color: #5c3a21; border-bottom: 2px dashed #bda27e; padding-bottom: 3px;">📊 도구와 정규분포 (표준편차)</h3>
+                <p>연금술 도구는 완벽하지 않다네. 목표량을 입력해도 <strong>표준편차(σ)</strong>에 따라 오차가 생기지. σ가 클수록(비커) 입력값에서 멀어질 확률이 높고 곡선이 넓게 퍼지며, σ가 작을수록(피펫) 매우 정확하게 들어간다네. <strong>[📊 분포]</strong> 버튼을 눌러 확인해 보게.</p>
+
+                <h3 style="color: #0b5345; border-bottom: 2px dashed #bda27e; padding-bottom: 3px;">몰 농도(M) 계산</h3>
+                <ul style="padding-left: 20px; font-size: 0.95em;">
+                    <li><strong>몰수(mol)</strong> = 질량(g) ÷ 화학식량</li>
+                    <li><strong>몰 농도(M)</strong> = 몰수(mol) ÷ 부피(L)</li>
+                </ul>
+            </div>
+            <button class="pour-btn" onclick="deliver()" style="background: linear-gradient(to bottom, #d4af37, #b8860b); color: #111; border-color: #8a6508; font-size: 1.1em; margin-top: 10px; text-shadow: none;">🎁 완성품 납품하기</button>
+        </div>
+
+        <div class="panel" id="center-panel">
+            <h2 style="margin-bottom:0;">🔮 별빛 가마솥</h2>
+            
+            <div class="cauldron-wrapper" id="cauldron-container">
+                <div id="liquid-stream" class="liquid-stream"></div>
+                <div class="heat-glow" id="heatGlow"></div>
+                <div class="cauldron-pot">
+                    <div class="cauldron-liquid" id="cauldronLiquid"></div>
+                </div>
+            </div>
+
+            <div style="width: 100%; display: flex; justify-content: center;">
+                <button class="btn-heat" onclick="stir()">🔥 가열 (연타!)</button>
+            </div>
+            
+            <div class="status-grid">
+                <div>온도: <span id="tempDisplay" class="highlight">20</span> °C</div>
+                <div>미반응 가루: <span id="unreactedDisplay">0.0</span> g</div>
+                <div>용매(물) 부피: <span id="volDisplay">0.0</span> mL</div>
+                <div>녹은 용질: <span id="productDisplay" class="success">0.0</span> g</div>
+                <div style="grid-column: 1 / 3;">실패한 찌꺼기: <span id="wasteDisplay" class="danger">0.0</span> g</div>
+                <div style="grid-column: 1 / 3; text-align: center; font-size: 1.1em; border-top: 1px dashed #7c5e42; padding-top: 5px;">
+                    현재 몰 농도: <span id="molarityDisplay" class="highlight" style="font-size: 1.3em;">0.00</span> M
+                </div>
+            </div>
+        </div>
+
+        <div class="panel" id="right-panel">
+            <h2>⚖️ 연금술 도구</h2>
+            
+            <div class="equip-card selected" onclick="selectEquip('beaker')" id="card-beaker">
+                <div style="display:flex; align-items:center;">
+                    <div class="equip-icon">🥛</div>
+                    <div class="equip-info">
+                        <div class="equip-name">금이 간 비커</div>
+                        <div class="equip-stddev">σ = 5.0</div>
+                    </div>
+                </div>
+                <button class="chart-btn" onclick="event.stopPropagation(); openChart('beaker')">📊 분포</button>
+            </div>
+            
+            <div class="equip-card" onclick="selectEquip('cylinder')" id="card-cylinder">
+                <div style="display:flex; align-items:center;">
+                    <div class="equip-icon">🧪</div>
+                    <div class="equip-info">
+                        <div class="equip-name">눈금실린더</div>
+                        <div class="equip-stddev">σ = 1.0</div>
+                    </div>
+                </div>
+                <button class="chart-btn" onclick="event.stopPropagation(); openChart('cylinder')">📊 분포</button>
+            </div>
+            
+            <div class="equip-card" onclick="selectEquip('pipette')" id="card-pipette">
+                <div style="display:flex; align-items:center;">
+                    <div class="equip-icon">💉</div>
+                    <div class="equip-info">
+                        <div class="equip-name">요정의 피펫</div>
+                        <div class="equip-stddev">σ = 0.1</div>
+                    </div>
+                </div>
+                <button class="chart-btn" onclick="event.stopPropagation(); openChart('pipette')">📊 분포</button>
+            </div>
+
+            <div class="input-group">
+                <div style="color: #aaa; margin-bottom: 5px; font-size: 0.85em; text-align: center;">목표 부피(mL) 또는 질량(g) 입력</div>
+                <input type="number" id="pourInput" value="100" min="1" step="1">
+                <div class="btn-flex">
+                    <button class="pour-btn" onclick="pour('water')" style="background: linear-gradient(to bottom, #2980b9, #1a5276); border-color: #11344a;">💧 용매 붓기</button>
+                    <button class="pour-btn" onclick="pour('element')" style="background: linear-gradient(to bottom, #27ae60, #196f3d); border-color: #0f4625;">✨ 용질 추가</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="chart-modal">
+        <div class="modal-content">
+            <h3 id="chart-title">정규분포 곡선</h3>
+            <p style="font-size: 0.9em; color:#bbb; margin-bottom: 10px;">x축: 투입량 / y축: 확률밀도 (상대적 높이)</p>
+            <canvas id="distCanvas" width="400" height="200"></canvas>
+            <br>
+            <button class="close-btn" onclick="closeChart()" style="color:white;">닫기</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="game-over-modal" style="z-index: 3000;">
+        <div class="game-over-box">
+            <h1>영업 정지 (실패)</h1>
+            <p>손님들의 불만이 폭주하여 상점 문을 닫습니다...</p>
+            <button onclick="restartGame()" class="pour-btn" style="background: #27ae60; border-color: #196f3d; font-size: 1.2em;">다시 시작하기</button>
+        </div>
+    </div>
+
+    <script>
+        const equipment = { 
+            beaker: { name: '금이 간 비커', stdDev: 5.0 }, 
+            cylinder: { name: '눈금실린더', stdDev: 1.0 }, 
+            pipette: { name: '요정의 피펫', stdDev: 0.1 } 
+        };
+        let selectedEquipKey = 'beaker';
+        
+        let cauldron = { volume: 0, unreacted: 0, product: 0, waste: 0, temperature: 20 };
+        const MAX_VISUAL_VOLUME = 500; 
+
+        let customers = [];
+        let customerIdCounter = 1;
+        let isEvaluating = false;
+        let lives = 3;
+
+        const races = [
+            { name: "엘프", color: "#2ecc71", tolerance: 0.05, minM: 1, maxM: 2, seed: "Felix" },
+            { name: "마법사", color: "#9b59b6", tolerance: 0.1, minM: 2, maxM: 4, seed: "Mage" },
+            { name: "오크", color: "#e74c3c", tolerance: 0.2, minM: 1, maxM: 2, seed: "Jack" },
+            { name: "드워프", color: "#f39c12", tolerance: 0.1, minM: 1, maxM: 3, seed: "Sasha" }
+        ];
+
+        const chemicals = [
+            { name: "염화나트륨", formula: "NaCl", mw: 58.5 },
+            { name: "황산구리", formula: "CuSO4", mw: 159.5 },
+            { name: "포도당", formula: "C6H12O6", mw: 180.0 },
+            { name: "수산화나트륨", formula: "NaOH", mw: 40.0 }
+        ];
+
+        function getNormalRandom(mean, stddev) {
+            let u = 1 - Math.random(); let v = Math.random();
+            let z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+            return z * stddev + mean;
+        }
+
+        function shadeColor(color, percent) {
+            let R = parseInt(color.substring(1,3),16); let G = parseInt(color.substring(3,5),16); let B = parseInt(color.substring(5,7),16);
+            R = parseInt(R * (100 + percent) / 100); G = parseInt(G * (100 + percent) / 100); B = parseInt(B * (100 + percent) / 100);
+            R = (R<255)?R:255; R = Math.round((R>0)?R:0); G = (G<255)?G:255; G = Math.round((G>0)?G:0); B = (B<255)?B:255; B = Math.round((B>0)?B:0);
+            return "#"+(R.toString(16).padStart(2,'0'))+(G.toString(16).padStart(2,'0'))+(B.toString(16).padStart(2,'0'));
+        }
+
+        function updateHearts() {
+            for(let i=1; i<=3; i++) {
+                document.getElementById(`heart-${i}`).innerText = i <= lives ? "❤️" : "🖤";
+            }
+        }
+
+        function spawnCustomer() {
+            if (customers.length >= 5 || lives <= 0) return;
+            const raceData = races[Math.floor(Math.random() * races.length)];
+            const chemData = chemicals[Math.floor(Math.random() * chemicals.length)];
+            const targetM = Math.floor(Math.random() * (raceData.maxM - raceData.minM + 1)) + raceData.minM;
+            
+            customers.push({
+                id: customerIdCounter++, race: raceData.name, color: raceData.color, seed: raceData.seed + customerIdCounter,
+                chemName: chemData.name, mw: chemData.mw, targetM: targetM, tolerance: raceData.tolerance
+            });
+            renderQueue();
+            updateUI(); 
+        }
+
+        function renderQueue() {
+            const container = document.getElementById('queue-container');
+            container.innerHTML = '';
+            customers.forEach((c, index) => {
+                const div = document.createElement('div');
+                div.className = `customer ${index === 0 ? 'active' : ''}`;
+                
+                const speechText = `농도 <span class="highlight">${c.targetM}M</span> 짜리<br><span class="chem-text">${c.chemName}</span> 수용액!<br><span style="font-size:0.8em; color:#888;">(화학식량: ${c.mw} / 오차허용: ±${c.tolerance}M)</span>`;
+                
+                div.innerHTML = `
+                    <div class="speech-bubble" id="bubble-${c.id}">${speechText}</div>
+                    <div class="character-body" style="background-image: linear-gradient(to bottom, ${shadeColor(c.color, -30)}, #111);">
+                        <div class="avatar-head"><img src="https://api.dicebear.com/7.x/adventurer/svg?seed=${c.seed}" alt="avatar"></div>
+                        <div class="race-tag" style="background: linear-gradient(135deg, ${c.color}, ${shadeColor(c.color, -40)});">${c.race}</div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function selectEquip(key) {
+            selectedEquipKey = key;
+            document.getElementById('card-beaker').classList.remove('selected');
+            document.getElementById('card-cylinder').classList.remove('selected');
+            document.getElementById('card-pipette').classList.remove('selected');
+            document.getElementById(`card-${key}`).classList.add('selected');
+        }
+
+        function pour(type) {
+            if (isEvaluating) return;
+            const targetAmount = parseFloat(document.getElementById('pourInput').value);
+            if(isNaN(targetAmount) || targetAmount <= 0) return;
+
+            const equip = equipment[selectedEquipKey];
+            let actualAmount = getNormalRandom(targetAmount, equip.stdDev);
+            if (actualAmount < 0) actualAmount = 0;
+
+            const stream = document.getElementById('liquid-stream');
+            stream.style.background = type === 'water' ? '#3498db' : '#2ecc71';
+            stream.style.boxShadow = `0 0 10px ${type === 'water' ? '#3498db' : '#2ecc71'}`;
+            
+            stream.classList.remove('stream-anim');
+            void stream.offsetWidth; 
+            stream.classList.add('stream-anim');
+
+            setTimeout(() => {
+                if (type === 'water') cauldron.volume += actualAmount;
+                else if (type === 'element') cauldron.unreacted += actualAmount;
+                updateUI();
+            }, 400);
+        }
+
+        function stir() {
+            if (isEvaluating) return;
+            cauldron.temperature += 8;
+            if (cauldron.temperature > 100) cauldron.temperature = 100;
+            document.getElementById('heatGlow').style.opacity = (cauldron.temperature / 100);
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('volDisplay').innerText = cauldron.volume.toFixed(1);
+            document.getElementById('unreactedDisplay').innerText = cauldron.unreacted.toFixed(1);
+            document.getElementById('productDisplay').innerText = cauldron.product.toFixed(1);
+            document.getElementById('wasteDisplay').innerText = cauldron.waste.toFixed(1);
+            document.getElementById('tempDisplay').innerText = cauldron.temperature;
+
+            let currentMw = customers.length > 0 ? customers[0].mw : 1; 
+            let moles = cauldron.product / currentMw;
+            let liters = cauldron.volume / 1000;
+            let m = liters > 0 ? (moles / liters) : 0;
+            
+            document.getElementById('molarityDisplay').innerText = m.toFixed(2);
+
+            const liquid = document.getElementById('cauldronLiquid');
+            let heightPercent = Math.min((cauldron.volume / MAX_VISUAL_VOLUME) * 100, 100);
+            liquid.style.height = heightPercent + '%';
+
+            let baseColor = { r: 52, g: 152, b: 219 };
+            if (cauldron.volume > 0) {
+                let unreactedRatio = Math.min(cauldron.unreacted / (cauldron.volume * 0.5 + 1), 1);
+                let productRatio = Math.min(cauldron.product / (cauldron.volume * 0.5 + 1), 1);
+                baseColor.r = 52 + (productRatio * 150) + (cauldron.temperature > 50 ? 50 : 0);
+                baseColor.g = 152 - (productRatio * 100) + (unreactedRatio * 100);
+                baseColor.b = 219 + (productRatio * 30) - (unreactedRatio * 100);
+            }
+            liquid.style.backgroundColor = `rgba(${baseColor.r}, ${baseColor.g}, ${baseColor.b}, 0.85)`;
+        }
+
+        function deliver() {
+            if (customers.length === 0 || isEvaluating || lives <= 0) return;
+            isEvaluating = true;
+
+            const c = customers[0];
+            const activeCustomerDiv = document.querySelector('.customer.active');
+            if (!activeCustomerDiv) return;
+
+            let moles = cauldron.product / c.mw;
+            let liters = cauldron.volume / 1000;
+            let m = liters > 0 ? (moles / liters) : 0;
+            let diff = Math.abs(m - c.targetM);
+            
+            let isSuccess = !(cauldron.waste >= 15.0 || diff > c.tolerance);
+
+            if (!isSuccess) {
+                lives--;
+                updateHearts();
+                document.body.style.animation = 'damageShake 0.4s';
+                setTimeout(() => { document.body.style.animation = ''; }, 400);
+            }
+
+            activeCustomerDiv.style.animation = "fadeOutCustomer 0.5s forwards";
+
+            setTimeout(() => {
+                customers.shift(); 
+                isEvaluating = false;
+                
+                if (lives <= 0) {
+                    document.getElementById('game-over-modal').style.display = 'flex';
+                } else {
+                    renderQueue(); 
+                    spawnCustomer();
+                }
+            }, 600);
+
+            cauldron = { volume: 0, unreacted: 0, product: 0, waste: 0, temperature: 20 };
+            document.getElementById('heatGlow').style.opacity = 0;
+            updateUI();
+        }
+
+        function restartGame() {
+            lives = 3;
+            updateHearts();
+            document.getElementById('game-over-modal').style.display = 'none';
+            customers = [];
+            customerIdCounter = 1;
+            cauldron = { volume: 0, unreacted: 0, product: 0, waste: 0, temperature: 20 };
+            document.getElementById('heatGlow').style.opacity = 0;
+            isEvaluating = false;
+            
+            spawnCustomer();
+            updateUI();
+        }
+
+        function openChart(equipKey) {
+            const targetAmount = parseFloat(document.getElementById('pourInput').value);
+            if(isNaN(targetAmount) || targetAmount <= 0) {
+                alert("목표 부피(또는 질량)를 먼저 입력해주세요!");
+                return;
+            }
+
+            const equip = equipment[equipKey];
+            document.getElementById('chart-title').innerText = `${equip.name} 투입 확률 분포`;
+            document.getElementById('chart-modal').style.display = 'flex';
+            
+            drawChart(targetAmount, equip.stdDev);
+        }
+
+        function closeChart() {
+            document.getElementById('chart-modal').style.display = 'none';
+        }
+
+        function drawChart(mean, stdDev) {
+            const canvas = document.getElementById('distCanvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const minX = mean - 15;
+            const maxX = mean + 15;
+
+            function normalPdf(x, m, s) {
+                return (1 / (s * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * Math.pow((x - m) / s, 2));
+            }
+
+            const maxY = 0.45; 
+
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            for (let xPx = 0; xPx <= w; xPx++) {
+                const x = minX + (xPx / w) * (maxX - minX);
+                const y = normalPdf(x, mean, stdDev);
+                
+                const yPx = Math.max(0, h - (y / maxY) * (h * 0.9)); 
+                ctx.lineTo(xPx, yPx);
+            }
+            ctx.lineTo(w, h);
+            ctx.fillStyle = 'rgba(241, 196, 15, 0.4)';
+            ctx.fill();
+            
+            ctx.strokeStyle = '#f1c40f';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(w/2, h);
+            ctx.lineTo(w/2, h * 0.15);
+            ctx.strokeStyle = '#fff';
+            ctx.setLineDash([5, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = '#fff';
+            ctx.font = '14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`평균(목표치) μ = ${mean}`, w/2, 25);
+            ctx.fillStyle = '#f1c40f';
+            ctx.fillText(`표준편차 σ = ${stdDev}`, w/2, 45);
+        }
+
+        setInterval(() => { if(!isEvaluating && lives > 0) spawnCustomer(); }, 5000);
+        
+        setInterval(() => {
+            if (cauldron.temperature > 20) {
+                cauldron.temperature -= 1;
+                document.getElementById('heatGlow').style.opacity = (cauldron.temperature / 100);
+            }
+            
+            if (cauldron.unreacted > 0) {
+                let reactAmount = Math.min(cauldron.unreacted, 1.0);
+                let saturation = cauldron.volume > 0 ? (cauldron.product + cauldron.unreacted) / cauldron.volume : 10;
+                let tempFactor = cauldron.temperature / 100.0; 
+                
+                let wasteProb = Math.min((1.0 - tempFactor) * 0.15 + (saturation * 0.1), 0.8);
+                let dissolveProb = tempFactor * 0.5;
+
+                let roll = Math.random();
+                
+                if (roll < wasteProb) {
+                    cauldron.unreacted -= reactAmount;
+                    cauldron.waste += reactAmount;
+                } else if (roll < wasteProb + dissolveProb) {
+                    cauldron.unreacted -= reactAmount;
+                    cauldron.product += reactAmount;
+                }
+            }
+            updateUI();
+        }, 200);
+
+        spawnCustomer();
+        updateUI();
+    </script>
+</body>
+</html>
